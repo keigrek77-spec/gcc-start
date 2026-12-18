@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- GCC Pflanzenschutz: Schild (Schutz), Blatt (Pflanze), Tropfen (Spritzung). Eigener Entwurf, 18.12.2026. -->
+  <defs>
+    <linearGradient id="hg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f7d3f"/><stop offset="1" stop-color="#1b4d27"/>
+    </linearGradient>
+    <linearGradient id="bl" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8fd16a"/><stop offset="1" stop-color="#3f9a3a"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#hg)"/>
+  <path d="M256 104 L370 146 V258 C370 330 322 384 256 412 C190 384 142 330 142 258 V146 Z" fill="#ffffff"/>
+  <path d="M256 372 C206 340 190 290 204 244 C218 200 262 176 314 172 C322 226 312 282 280 322 C272 333 264 344 256 372 Z" fill="url(#bl)"/>
+  <path d="M256 368 C262 312 278 262 306 196" stroke="#1b4d27" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <path d="M266 300 L236 282 M278 256 L250 236 M262 330 L240 322" stroke="#1b4d27" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <g fill="#bfe6ff">
+    <path d="M386 112 c0 0 -16 20 -16 31 a16 16 0 0 0 32 0 c0 -11 -16 -31 -16 -31 z"/>
+    <path d="M410 170 c0 0 -11 14 -11 22 a11 11 0 0 0 22 0 c0 -8 -11 -22 -11 -22 z"/>
+    <path d="M352 80 c0 0 -10 13 -10 20 a10 10 0 0 0 20 0 c0 -7 -10 -20 -10 -20 z"/>
+  </g>
+</svg>
