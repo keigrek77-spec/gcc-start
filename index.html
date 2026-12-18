@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1b4d27">
+<title>GCC Pflanzenschutz</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<!-- Feste Startseite fürs Handy-Symbol (tools/startseite.py). Die Tunnel-Adresse steht nur verschlüsselt in
+     adresse.json; der Schlüssel kommt aus dem Link hinter dem # und bleibt im Handy. Keine Betriebsdaten hier. -->
+<style>
+  body { margin: 0; font: 18px/1.45 system-ui, sans-serif; background: #f3f7f2; color: #1d2b20; }
+  main { max-width: 32rem; margin: 0 auto; padding: 24px 18px; text-align: center; }
+  img { width: 96px; height: 96px; border-radius: 22px; }
+  h1 { font-size: 1.4rem; margin: 12px 0 4px; }
+  .knopf { display: block; width: 100%; box-sizing: border-box; margin: 14px 0 0; padding: 16px; border: 0;
+           border-radius: 12px; background: #1b4d27; color: #fff; font: inherit; font-weight: 600; text-decoration: none; }
+  .knopf.zwei { background: #fff; color: #1b4d27; border: 2px solid #1b4d27; }
+  .kasten { text-align: left; background: #fff; border-radius: 12px; padding: 14px 16px; margin-top: 18px;
+            box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .rot { border-left: 6px solid #b3261e; } .gruen { border-left: 6px solid #2f7d3f; }
+  ol { padding-left: 1.3em; margin: 6px 0; } .klein { font-size: .85rem; color: #4b5a4e; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <img src="icon.svg" alt="">
+  <h1>GCC Pflanzenschutz</h1>
+  <p id="status">Werkzeug wird geöffnet …</p>
+
+  <div id="einrichten" class="kasten gruen" hidden>
+    <strong>Einmal einrichten: Symbol auf den Startbildschirm</strong>
+    <button id="installieren" class="knopf" type="button" hidden>Symbol auf den Startbildschirm legen</button>
+    <ol id="vonhand">
+      <li>Oben rechts auf <strong>⋮</strong> (drei Punkte) tippen.</li>
+      <li><strong>„Zum Startbildschirm hinzufügen“</strong> oder <strong>„App installieren“</strong> tippen.</li>
+      <li><strong>„Hinzufügen“</strong> oder <strong>„Installieren“</strong> tippen.</li>
+    </ol>
+    <p class="klein">Danach reicht ein Tipp auf das grüne Symbol „GCC“. Es findet die Adresse immer selbst, auch wenn
+      sie sich ändert.</p>
+    <a id="weiter" class="knopf zwei" href="#">Jetzt zum Werkzeug</a>
+  </div>
+
+  <div id="fehler" class="kasten rot" hidden>
+    <strong id="fehlertitel"></strong>
+    <p id="fehlertext"></p>
+    <button id="nochmal" class="knopf" type="button">Noch einmal versuchen</button>
+  </div>
+  <p class="klein">Simulation 2026 – keine betriebliche Aufzeichnung.</p>
+</main>
+<script>
+"use strict";
+const SPEICHER = "gcc-schluessel";
+const MUSTER = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/;
+const ZIELMUSTER = /^\/app(\/[a-z]+)?$/;
+const $ = (id) => document.getElementById(id);
+const enc = new TextEncoder();
+
+function unb64(t) {
+  t = t.replace(/-/g, "+").replace(/_/g, "/");
+  while (t.length % 4) t += "=";
+  return Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+}
+async function hmac(schluessel, daten) {
+  const k = await crypto.subtle.importKey("raw", schluessel, {name: "HMAC", hash: "SHA-256"}, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", k, daten));
+}
+function verbinde(a, b) { const x = new Uint8Array(a.length + b.length); x.set(a); x.set(b, a.length); return x; }
+function gleich(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i]; return d === 0; }
+
+// Gegenstück zu tools/startseite.py: Zähler-Modus mit HMAC-SHA-256, erst Prüfwert, dann entschlüsseln.
+async function entschluesseln(paket, schluesselText) {
+  const s = unb64(schluesselText), nonce = unb64(paket.nonce), text = unb64(paket.text);
+  const pruef = await hmac(await hmac(s, enc.encode("gcc-mac")), verbinde(nonce, text));
+  if (!gleich(pruef, unb64(paket.pruef))) throw new Error("schluessel");
+  const kVer = await hmac(s, enc.encode("gcc-ver"));
+  const klar = new Uint8Array(text.length);
+  for (let i = 0; i * 32 < text.length; i++) {
+    const z = new Uint8Array(4); new DataView(z.buffer).setUint32(0, i);
+    const block = await hmac(kVer, verbinde(nonce, z));
+    for (let j = 0; j < 32 && i * 32 + j < text.length; j++) klar[i * 32 + j] = text[i * 32 + j] ^ block[j];
+  }
+  return JSON.parse(new TextDecoder().decode(klar));
+}
+
+const AUSWEIS = "gcc-ausweis";  // gemerkte Anmeldung (Kai 18.12.2026), vom Werkzeug nach dem Anmelden geschickt
+const ERWARTET = "gcc-erwartet";  // Einmal-Merker: nur ein Ausweis, den diese Startseite selbst angefordert hat
+function ausweisMerken() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const neu = h.get("geraet") || "", merker = h.get("n") || "";
+  if (!neu) return false;
+  history.replaceState(null, "", location.pathname);
+  let erwartet = null;
+  try { erwartet = JSON.parse(localStorage.getItem(ERWARTET) || "null"); localStorage.removeItem(ERWARTET); } catch (e) { /* */ }
+  // Ein fremder Link mit #geraet=… (ohne den Merker aus diesem Handy) überschreibt nichts.
+  if (!erwartet || erwartet.n !== merker || Date.now() - erwartet.zeit > 30 * 60 * 1000) return false;
+  if (!/^[A-Za-z0-9_.-]{20,}$/.test(neu)) return false;
+  try { localStorage.setItem(AUSWEIS, neu); } catch (e) { /* privates Fenster */ }
+  return true;
+}
+function merkerAnlegen() {
+  const n = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  try { localStorage.setItem(ERWARTET, JSON.stringify({n, zeit: Date.now()})); } catch (e) { /* */ }
+  return n;
+}
+function ausweis() {
+  try { return localStorage.getItem(AUSWEIS) || ""; } catch (e) { return ""; }
+}
+
+// Kai 18.12.2026: QR-Code auf dem Zettel nennt den Anmeldenamen des Anwenders (&u=…); dann fehlt nur das Passwort.
+const NUTZER = "gcc-nutzer";
+function nutzerMerken() {
+  const u = new URLSearchParams(location.hash.slice(1)).get("u") || "";
+  if (/^[A-Za-z0-9._@-]{1,40}$/.test(u)) { try { localStorage.setItem(NUTZER, u); } catch (e) { /* */ } }
+}
+function nutzer() {
+  let u = "";
+  try { u = localStorage.getItem(NUTZER) || ""; } catch (e) { /* */ }
+  return /^[A-Za-z0-9._@-]{1,40}$/.test(u) ? `&u=${u}` : "";
+}
+
+function schluessel() {
+  const treffer = /(?:^#|&)k=([A-Za-z0-9_-]{20,})/.exec(location.hash);
+  if (treffer) {
+    try { localStorage.setItem(SPEICHER, treffer[1]); } catch (e) { /* privates Fenster */ }
+    history.replaceState(null, "", location.pathname);  // Schlüssel nicht in der Adresszeile stehen lassen
+    return {wert: treffer[1], neu: true};
+  }
+  let wert = null;
+  try { wert = localStorage.getItem(SPEICHER); } catch (e) { /* nichts */ }
+  return wert ? {wert, neu: false} : null;
+}
+
+// Zwei Wege zur Datei: die Seite selbst (kann einige Minuten alt sein) und die GitHub-Schnittstelle (sofort aktuell).
+async function pakete() {
+  const besitzer = location.hostname.split(".")[0];
+  const projekt = location.pathname.split("/").filter(Boolean)[0] || "";
+  const wege = [fetch(`adresse.json?t=${Date.now()}`, {cache: "no-store"}).then((r) => r.ok ? r.json() : null)];
+  if (location.hostname.endsWith(".github.io") && projekt) {
+    wege.push(fetch(`https://api.github.com/repos/${besitzer}/${projekt}/contents/adresse.json?t=${Date.now()}`,
+      {cache: "no-store", headers: {Accept: "application/vnd.github.raw+json"}}).then((r) => r.ok ? r.json() : null));
+  }
+  return (await Promise.allSettled(wege)).map((e) => e.status === "fulfilled" ? e.value : null).filter(Boolean);
+}
+
+function fehler(titel, text) {
+  $("status").hidden = true;
+  $("fehlertitel").textContent = titel;
+  $("fehlertext").textContent = text;
+  $("fehler").hidden = false;
+}
+
+async function ziel(s) {
+  const gefunden = [];
+  for (const p of await pakete()) {
+    try { gefunden.push(await entschluesseln(p, s)); } catch (e) { /* falscher Schlüssel oder kaputt */ }
+  }
+  gefunden.sort((a, b) => String(b.stand).localeCompare(String(a.stand)));
+  const neu = gefunden[0];
+  if (!neu || !MUSTER.test(neu.adresse)) return null;
+  // Merkzeichen für das Werkzeug: über das Symbol gekommen (#start), mit gemerkter Anmeldung (#geraet=…).
+  const a = ausweis();
+  return neu.adresse + (ZIELMUSTER.test(neu.ziel || "") ? neu.ziel : "/app") +
+    (/^[A-Za-z0-9_.-]{20,}$/.test(a) ? `#geraet=${a}&n=${merkerAnlegen()}` : `#start&n=${merkerAnlegen()}${nutzer()}`);
+}
+
+let installation = null;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installation = e; $("installieren").hidden = false; });
+$("installieren").addEventListener("click", async () => {
+  if (!installation) return;
+  installation.prompt();
+  await installation.userChoice.catch(() => null);
+  installation = null;
+  $("installieren").hidden = true;
+});
+$("nochmal").addEventListener("click", () => location.reload());
+
+async function start() {
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => null);
+  nutzerMerken();
+  const vomWerkzeug = ausweisMerken();
+  const s = schluessel();
+  if (!s) {
+    fehler("Link fehlt", "Bitte einmal den Link öffnen, den du von Kai bekommen hast (z. B. per WhatsApp). Danach geht es mit dem Symbol.");
+    return;
+  }
+  let adresse = null;
+  try { adresse = await ziel(s.wert); } catch (e) { adresse = null; }
+  if (!adresse) {
+    fehler("Werkzeug gerade nicht erreichbar",
+      "Der PC im Betrieb ist vielleicht aus oder startet gerade neu. In ein bis zwei Minuten noch einmal versuchen. " +
+      "Geht es dann immer noch nicht: Kai Bescheid geben.");
+    return;
+  }
+  const alsApp = matchMedia("(display-mode: standalone)").matches || new URLSearchParams(location.search).has("symbol");
+  if (s.neu && !alsApp && !vomWerkzeug) {
+    // Erstes Öffnen über den Link: zuerst das Symbol einrichten lassen, dann weiter.
+    $("status").textContent = "Gefunden.";
+    $("weiter").href = adresse;
+    $("einrichten").hidden = false;
+    return;
+  }
+  location.replace(adresse);
+}
+start();
+</script>
+</body>
+</html>
