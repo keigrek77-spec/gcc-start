@@ -155,9 +155,15 @@ function fehler(titel, text) {
   $("fehler").hidden = false;
 }
 
+//: Kai 19.12.2026, 07:49: „Werkzeug nicht erreichbar“, obwohl der PC lief – der Browser hatte einen alten Schlüssel.
+//: Deshalb unterscheiden: Adresse geladen, aber mit diesem Schlüssel nicht lesbar → Link veraltet (nicht „PC aus“).
+let paketeGeladen = 0;
+
 async function ziel(s) {
   const gefunden = [];
-  for (const p of await pakete()) {
+  const liste = await pakete();
+  paketeGeladen = liste.length;
+  for (const p of liste) {
     try { gefunden.push(await entschluesseln(p, s)); } catch (e) { /* falscher Schlüssel oder kaputt */ }
   }
   gefunden.sort((a, b) => String(b.stand).localeCompare(String(a.stand)));
@@ -191,6 +197,12 @@ async function start() {
   }
   let adresse = null;
   try { adresse = await ziel(s.wert); } catch (e) { adresse = null; }
+  if (!adresse && paketeGeladen && !s.neu) {
+    fehler("Link veraltet",
+      "Dieses Gerät hat sich einen alten Link gemerkt. Bitte einmal den aktuellen Link öffnen, den du von Kai " +
+      "bekommen hast (am PC: Desktop „GCC Link für Kai“). Danach geht es wieder mit dem Symbol.");
+    return;
+  }
   if (!adresse) {
     fehler("Werkzeug gerade nicht erreichbar",
       "Der PC im Betrieb ist vielleicht aus oder startet gerade neu. In ein bis zwei Minuten noch einmal versuchen. " +
