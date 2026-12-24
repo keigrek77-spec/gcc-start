@@ -1,6 +1,6 @@
 {
-  "name": "Pflanzenschutz Doc",
-  "short_name": "Pflanzenschutz Doc",
+  "name": "PS-Doc",
+  "short_name": "PS-Doc",
   "description": "Zettel abgeben und Spritzungen eintragen",
   "id": "./",
   "start_url": "./?symbol=1",
@@ -10,9 +10,9 @@
   "theme_color": "#ffffff",
   "lang": "de",
   "icons": [
-    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
-    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+    {"src": "ps-doc-k-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "ps-doc-k-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "ps-doc-k-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+    {"src": "ps-doc-k.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
   ]
 }
