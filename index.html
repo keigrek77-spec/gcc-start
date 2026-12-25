@@ -166,6 +166,20 @@ function fehler(titel, text) {
 //: Deshalb unterscheiden: Adresse geladen, aber mit diesem Schlüssel nicht lesbar → Link veraltet (nicht „PC aus“).
 let paketeGeladen = 0;
 
+// Nur durch die bisherige Prüfung bestätigte Ziele merken. Keine Einträge oder Anmeldedaten.
+function vorherigeAdresse(aktuell) {
+  try {
+    const bisher = localStorage.getItem("gcc-ziel");
+    if (aktuell && bisher !== aktuell) {
+      if (MUSTER.test(bisher)) localStorage.setItem("gcc-vorher", bisher);
+      localStorage.setItem("gcc-ziel", aktuell);
+    }
+    const alt = localStorage.getItem("gcc-vorher");
+    if (MUSTER.test(alt) && alt !== aktuell) return alt;
+  } catch { /* Ohne Gerätespeicher bleibt der normale Start möglich. */ }
+  return "";
+}
+
 async function ziel(s) {
   const gefunden = [];
   const liste = await pakete();
@@ -177,9 +191,11 @@ async function ziel(s) {
   const neu = gefunden[0];
   if (!neu || !MUSTER.test(neu.adresse)) return null;
   // Merkzeichen für das Werkzeug: über das Symbol gekommen (#start), mit gemerkter Anmeldung (#geraet=…).
+  const vorher = vorherigeAdresse(neu.adresse);
   const a = ausweis();
   return neu.adresse + (ZIELMUSTER.test(neu.ziel || "") ? neu.ziel : "/app") +
-    (/^[A-Za-z0-9_.-]{20,}$/.test(a) ? `#geraet=${a}&n=${merkerAnlegen()}` : `#start&n=${merkerAnlegen()}${nutzer()}`);
+    (/^[A-Za-z0-9_.-]{20,}$/.test(a) ? `#geraet=${a}&n=${merkerAnlegen()}` : `#start&n=${merkerAnlegen()}${nutzer()}`) +
+    (vorher ? "&vorgaenger=1" : "");
 }
 
 let installation = null;
@@ -195,6 +211,16 @@ $("nochmal").addEventListener("click", () => location.reload());
 
 async function start() {
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => null);
+  // Der Verweis wird sofort entfernt. Der Inhalt bleibt bis zum Abruf im alten Fenster.
+  const h = new URLSearchParams(location.hash.slice(1));
+  const nr = h.get("weitergeben"), von = h.get("von");
+  if (nr || h.has("holen")) history.replaceState(null, "", location.pathname);
+  if (h.has("holen")) {
+    const alt = vorherigeAdresse();
+    if (alt) location.replace(alt + "/app/spritzung?wartend");
+    else fehler("Kein älterer Stand auf diesem Gerät", "Bitte das frühere Fenster öffnen, falls es noch da ist.");
+    return;
+  }
   nutzerMerken();
   const vomWerkzeug = ausweisMerken();
   const s = schluessel();
@@ -215,6 +241,20 @@ async function start() {
       "Der PC im Betrieb ist vielleicht aus oder startet gerade neu. In ein bis zwei Minuten noch einmal versuchen. " +
       "Geht es dann immer noch nicht: Kai Bescheid geben.");
     return;
+  }
+  if (nr && /^[a-f0-9]{32}$/.test(nr) && MUSTER.test(von) && window.opener) {
+    const aktuell = new URL(adresse).origin;
+    if (aktuell === von) {
+      fehler("Die Adresse ist noch gleich", "Bitte im bisherigen Fenster auf „Erneut übertragen“ tippen.");
+      return;
+    }
+    // Nur ein Ziel aus einem früheren erfolgreichen Aufruf darf die neue Adresse erfahren.
+    if (von !== vorherigeAdresse()) {
+      fehler("Übergabe nicht möglich", "Bitte das Werkzeug über das Symbol öffnen.");
+      return;
+    }
+    window.opener.postMessage({typ: "ziel", nr, ziel: aktuell}, von);
+    adresse += `&uebernahme=${nr}&von=${encodeURIComponent(von)}`;
   }
   const alsApp = matchMedia("(display-mode: standalone)").matches || new URLSearchParams(location.search).has("symbol");
   if (s.neu && !alsApp && !vomWerkzeug) {
