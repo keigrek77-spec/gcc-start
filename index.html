@@ -27,7 +27,13 @@
   .kasten { color: #1d2b20; text-align: left; background: #fff; border-radius: 12px; padding: 14px 16px; margin-top: 18px;
             box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   .rot { border-left: 6px solid #b3261e; } .gruen { border-left: 6px solid #2f7d3f; }
-  ol { padding-left: 1.3em; margin: 6px 0; } .klein { font-size: .85rem; color: #4b5a4e; }
+  ul { padding-left: 1.1em; margin: 4px 0; } ol { padding-left: 1.3em; margin: 6px 0; } .klein { font-size: .85rem; color: #4b5a4e; }
+  #windows .knopf { text-align: center; }
+  .leise { display: inline; border: 0; padding: 10px 0; background: none; color: #14532d; font: inherit; text-decoration: underline; cursor: pointer; }
+  .kasten a:not(.knopf) { color: #14532d; }
+  li { margin: 4px 0; }
+  .warnung { display: block; width: 100%; height: auto; margin: 8px 0; }
+  #linktext { width: 100%; box-sizing: border-box; font: inherit; padding: 12px; margin: 6px 0; border: 1px solid #4b5a4e; border-radius: 10px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -39,6 +45,29 @@
   </svg>
   <h1>PS-Doc</h1>
   <p id="status">Werkzeug wird geöffnet …</p>
+
+  <!-- Auftrag 138: am Windows-PC zuerst das Programm. Am Handy bleibt alles wie bisher. -->
+  <div id="windows" class="kasten gruen" hidden>
+    <a id="laden" class="knopf" href="PS-Doc-Setup.exe">PS-Doc für Windows herunterladen</a>
+    <p><strong>So geht es:</strong></p>
+    <ol>
+      <li>Oben rechts im Browser auf die Datei klicken, die mit <strong>PS-Doc-Setup</strong> anfängt.</li>
+      <li id="behalten">Fragt der Browser nach, auf <strong>„Behalten“</strong> klicken.</li>
+      <li id="edge" hidden>Steht dort „wird häufig nicht heruntergeladen“? Dann so:
+        <ul>
+          <li>Mit der Maus auf die Meldung zeigen und auf die <strong>drei Punkte</strong> klicken.</li>
+          <li>Auf <strong>„Beibehalten“</strong> klicken.</li>
+          <li>Im nächsten Fenster auf den <strong>kleinen Pfeil neben „Löschen“</strong> klicken.</li>
+          <li>Auf <strong>„Trotzdem beibehalten“</strong> klicken. Danach die Datei öffnen.</li>
+        </ul></li>
+      <li>Zeigt Windows ein blaues Fenster, erst auf <strong>„Weitere Informationen“</strong>, dann auf <strong>„Trotzdem ausführen“</strong> klicken.
+        <img class="warnung" src="windows-warnung.svg" width="480" height="590" alt="Zwei blaue Fenster „Der Computer wurde durch Windows geschützt“. Im ersten ist „Weitere Informationen“ markiert, im zweiten „Trotzdem ausführen“."></li>
+      <li>Mit Name und Passwort anmelden. Fertig.</li>
+    </ol>
+    <p class="klein">Keine Sorge, Windows kennt PS-Doc nur noch nicht. Lade die Datei nur über unseren Link herunter.</p>
+    <p><a href="windows-hilfe.html">Windows sperrt die Datei?</a></p>
+    <button id="browser" class="leise" type="button">Im Browser öffnen</button>
+  </div>
 
   <div id="einrichten" class="kasten gruen" hidden>
     <strong>Einmal einrichten: Symbol auf den Startbildschirm</strong>
@@ -56,6 +85,13 @@
   <div id="fehler" class="kasten rot" hidden>
     <strong id="fehlertitel"></strong>
     <p id="fehlertext"></p>
+    <form id="linkfeld" hidden>
+      <label for="linktext">Oder den Link hier einfügen:</label>
+      <input id="linktext" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <p id="linkfalsch" role="alert" hidden>Der Link ist nicht vollständig. Bitte den ganzen Link einfügen.</p>
+      <button class="knopf" type="submit">Weiter</button>
+    </form>
+    <button id="neuerlink" class="knopf" type="button" hidden>Neuen Link eingeben</button>
     <button id="nochmal" class="knopf" type="button">Noch einmal versuchen</button>
   </div>
   <p class="klein">Simulation 2026 – keine betriebliche Aufzeichnung.</p>
@@ -65,6 +101,15 @@
 const SPEICHER = "gcc-schluessel";
 const MUSTER = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/;
 const ZIELMUSTER = /^\/app(\/[a-z]+)?$/;
+// Auftrag 138: das Windows-Programm nennt sich in der Browserkennung selbst. Nur dort gibt es window.chrome.webview.
+const PROGRAMM = /PS-Doc-Programm\//.test(navigator.userAgent) && window.chrome?.webview;
+const WINDOWS = !PROGRAMM && /Windows NT/.test(navigator.userAgent);
+// Die Handy-Anleitung nur dort, wo sie passt (Kai, 27.12.2026: „darf das auf dem PC nicht mehr kommen“).
+const HANDY = !/Windows NT|X11|CrOS/.test(navigator.userAgent) && (/Android|iPhone|iPad|Mobile/.test(navigator.userAgent) || navigator.maxTouchPoints > 0);
+const SYMBOL = "gcc-symbol";  // hier wurde schon einmal über das Symbol geöffnet, also keine Anleitung mehr
+const IM_BROWSER = "gcc-browser";  // am Windows-PC „Im Browser öffnen“ gewählt
+//: Das Windows-Programm sieht unbemerkt nach der aktuellen Adresse. Dabei wird nichts gemerkt.
+const NACHSEHEN = new URLSearchParams(location.search).has("nachsehen");
 const $ = (id) => document.getElementById(id);
 const enc = new TextEncoder();
 
@@ -131,6 +176,33 @@ function nutzer() {
   return /^[A-Za-z0-9._@-]{1,40}$/.test(u) ? `&u=${u}` : "";
 }
 
+// Zweite Ablage: Geht der einfache Browserspeicher verloren, stellt die Startseite sich daraus selbst wieder her.
+// „Browserdaten löschen“ nimmt beides weg, dann hilft nur der Link.
+const ABLAGE = "gcc-zugang";
+async function sichern(wert) {
+  try {
+    const fach = await caches.open(ABLAGE);
+    const alt = await fach.match("zugang").then((r) => r.json()).catch(() => ({}));
+    // Fehlt hier etwas, nur weil der Browserspeicher leer war, bleibt der Stand der zweiten Ablage.
+    await fach.put("zugang", new Response(JSON.stringify({schluessel: wert, ausweis: ausweis() || alt.ausweis || "", browser: browserGewaehlt(),
+      ziel: gelesen("gcc-ziel") || alt.ziel || "", frueher: frueher().length || gelesen("gcc-frueher") ? frueher() : alt.frueher || []})));
+    if (window.chrome) await navigator.storage.persist();  // Chrome und Edge räumen den Speicher dann bei voller Platte nicht weg.
+  } catch (e) { /* privates Fenster */ }
+}
+async function zurueckholen() {
+  try {
+    const d = await (await (await caches.open(ABLAGE)).match("zugang")).json();
+    if (!/^[A-Za-z0-9_-]{20,}$/.test(d.schluessel)) return null;
+    // Nur Fehlendes ergänzen: Ein eben geöffneter Link ist neuer.
+    if (!gelesen(SPEICHER)) localStorage.setItem(SPEICHER, d.schluessel);
+    if (d.ausweis && !ausweis()) localStorage.setItem(AUSWEIS, d.ausweis);
+    if (d.browser) localStorage.setItem(IM_BROWSER, "1");
+    if (!gelesen("gcc-ziel") && MUSTER.test(d.ziel || "")) localStorage.setItem("gcc-ziel", d.ziel);
+    if (!gelesen("gcc-frueher") && Array.isArray(d.frueher)) localStorage.setItem("gcc-frueher", JSON.stringify(d.frueher));
+    return {wert: d.schluessel, neu: false};
+  } catch (e) { return null; }
+}
+
 function schluessel() {
   const treffer = /(?:^#|&)k=([A-Za-z0-9_-]{20,})/.exec(location.hash);
   if (treffer) {
@@ -166,18 +238,57 @@ function fehler(titel, text) {
 //: Deshalb unterscheiden: Adresse geladen, aber mit diesem Schlüssel nicht lesbar → Link veraltet (nicht „PC aus“).
 let paketeGeladen = 0;
 
+// Alle früheren Adressen dieses Geräts, die neueste zuerst. Unter jeder können Einträge liegen, die ohne Netz gespeichert
+// wurden. Eine Adresse geht erst aus der Liste, wenn PS-Doc dort nachgesehen hat und nichts mehr wartet.
 // Nur durch die bisherige Prüfung bestätigte Ziele merken. Keine Einträge oder Anmeldedaten.
-function vorherigeAdresse(aktuell) {
+function gelesen(name) {
+  try { return localStorage.getItem(name) || ""; } catch (e) { return ""; }
+}
+function frueher() {
+  let liste = [];
+  try { liste = JSON.parse(gelesen("gcc-frueher") || "[]"); } catch (e) { /* unlesbar */ }
+  if (!Array.isArray(liste)) liste = [];
+  liste.push(gelesen("gcc-vorher"));  // so hieß der Platz für die eine frühere Adresse bis 27.12.2026
+  return [...new Set(liste)].filter((a) => MUSTER.test(a));
+}
+function frueherMerken(liste) {
   try {
-    const bisher = localStorage.getItem("gcc-ziel");
-    if (aktuell && bisher !== aktuell) {
-      if (MUSTER.test(bisher)) localStorage.setItem("gcc-vorher", bisher);
-      localStorage.setItem("gcc-ziel", aktuell);
-    }
-    const alt = localStorage.getItem("gcc-vorher");
-    if (MUSTER.test(alt) && alt !== aktuell) return alt;
-  } catch { /* Ohne Gerätespeicher bleibt der normale Start möglich. */ }
-  return "";
+    localStorage.setItem("gcc-frueher", JSON.stringify(liste));
+    localStorage.removeItem("gcc-vorher");
+  } catch (e) { /* Ohne Gerätespeicher bleibt der normale Start möglich. */ }
+}
+function adresseMerken(aktuell) {
+  const bisher = gelesen("gcc-ziel");
+  if (!NACHSEHEN && bisher !== aktuell) {
+    if (MUSTER.test(bisher)) frueherMerken([bisher, ...frueher().filter((a) => a !== bisher)]);
+    try { localStorage.setItem("gcc-ziel", aktuell); } catch (e) { /* privates Fenster */ }
+  }
+  return frueher().filter((a) => a !== aktuell);
+}
+
+// Öffnet die früheren Adressen nacheinander. Wartet dort nichts, schickt PS-Doc das Fenster mit derselben Nummer gleich zurück.
+const RUNDE = "gcc-runde";
+function wartendeHolen(h) {
+  let runde = null;
+  try { runde = JSON.parse(sessionStorage.getItem(RUNDE)); } catch (e) { /* */ }
+  const nr = h.get("geholt");
+  if (nr) {
+    if (!runde || runde.nr !== nr) return location.replace(location.pathname);  // fremder Link: nichts ändern
+    if (h.has("leer")) frueherMerken(frueher().filter((a) => a !== runde.hier));
+  } else {
+    const n = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+    runde = {nr: n, offen: frueher().filter((a) => a !== gelesen("gcc-ziel"))};
+  }
+  const hier = runde.offen.shift();
+  if (!hier) {
+    fehler("Nichts mehr zu holen", "Auf diesem Gerät warten keine weiteren Einträge für dich. Dieses Fenster kannst du schließen.");
+    $("nochmal").hidden = true;
+    return;
+  }
+  // Öffnet sich eine alte Adresse nicht, kommt beim nächsten Versuch zuerst eine andere dran.
+  frueherMerken([...frueher().filter((a) => a !== hier), hier]);
+  try { sessionStorage.setItem(RUNDE, JSON.stringify({nr: runde.nr, offen: runde.offen, hier})); } catch (e) { /* dann ohne Weiterschicken */ }
+  location.replace(`${hier}/app/spritzung?wartend#holen=${runde.nr}`);
 }
 
 async function ziel(s) {
@@ -191,9 +302,9 @@ async function ziel(s) {
   const neu = gefunden[0];
   if (!neu || !MUSTER.test(neu.adresse)) return null;
   // Merkzeichen für das Werkzeug: über das Symbol gekommen (#start), mit gemerkter Anmeldung (#geraet=…).
-  const vorher = vorherigeAdresse(neu.adresse);
+  const vorher = adresseMerken(neu.adresse).length;
   const a = ausweis();
-  return neu.adresse + (ZIELMUSTER.test(neu.ziel || "") ? neu.ziel : "/app") +
+  return neu.adresse + (!PROGRAMM && ZIELMUSTER.test(neu.ziel || "") ? neu.ziel : "/app") +
     (/^[A-Za-z0-9_.-]{20,}$/.test(a) ? `#geraet=${a}&n=${merkerAnlegen()}` : `#start&n=${merkerAnlegen()}${nutzer()}`) +
     (vorher ? "&vorgaenger=1" : "");
 }
@@ -208,32 +319,112 @@ $("installieren").addEventListener("click", async () => {
   $("installieren").hidden = true;
 });
 $("nochmal").addEventListener("click", () => location.reload());
+// Im Symbol gibt es keine Adresszeile, deshalb lässt sich der Link hier einfügen.
+function linkFeld() {
+  if (PROGRAMM) return;
+  $("linkfeld").hidden = false;
+  $("linkfeld").onsubmit = (e) => {
+    e.preventDefault();
+    const k = /[#&]k=([A-Za-z0-9_-]{20,})/.exec($("linktext").value);
+    $("linkfalsch").hidden = !!k;
+    if (k) { location.hash = "k=" + k[1]; location.reload(); }
+  };
+}
+$("neuerlink").addEventListener("click", () => PROGRAMM.postMessage({typ: "link"}));
+
+// Die Datei selbst ist für alle gleich und kennt den Schlüssel nicht. Er steht nur im Namen, unter dem sie hier gespeichert wird.
+function windowsZeigen(s) {
+  $("laden").href = `PS-Doc-Setup.exe?t=${Date.now()}`;
+  $("laden").download = `PS-Doc-Setup_${s.wert}.exe`;
+  $("browser").onclick = () => {
+    try { localStorage.setItem(IM_BROWSER, "1"); } catch (e) { /* privates Fenster */ }
+    $("windows").hidden = true;
+    $("status").hidden = false;
+    oeffnen(s);
+  };
+  $("status").hidden = true;
+  const edge = navigator.userAgent.includes("Edg/");  // Edge fragt anders nach als die übrigen Browser.
+  $("edge").hidden = !edge;
+  $("behalten").hidden = edge;
+  $("windows").hidden = false;
+}
+function browserGewaehlt() {
+  if (new URLSearchParams(location.search).has("browser")) {
+    try { localStorage.setItem(IM_BROWSER, "1"); } catch (e) { /* privates Fenster */ }
+    return true;
+  }
+  try { return localStorage.getItem(IM_BROWSER) === "1"; } catch (e) { return false; }
+}
+const ALS_APP = matchMedia("(display-mode: standalone)").matches || new URLSearchParams(location.search).has("symbol");
+// Gleich beim Öffnen merken, nicht erst, wenn die Anleitung dran wäre.
+const SYMBOL_DA = (() => {
+  try {
+    if (ALS_APP) localStorage.setItem(SYMBOL, "1");
+    return localStorage.getItem(SYMBOL) === "1";
+  } catch (e) { return ALS_APP; }
+})();
+
+
+// Gibt es eine neuere Fassung, bekommt das Programm sie gleich mit und richtet sie beim nächsten Start selbst ein.
+// Fehlt die Antwort, geht es ohne weiter. Fehlt nur die Datei, zeigt das Programm den Hinweis zum Herunterladen.
+const neuer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); const i = x.findIndex((n, j) => n !== y[j]); return i >= 0 && x[i] > y[i]; };
+async function fassungMelden() {
+  try {
+    const r = await fetch(`windows.json?t=${Date.now()}`, {cache: "no-store", signal: AbortSignal.timeout(3000)});
+    if (!r.ok) return;
+    const {fassung, sha256} = await r.json(), eigen = /PS-Doc-Programm\/(\d+\.\d+\.\d+)/.exec(navigator.userAgent)?.[1];
+    let datei = null;
+    if (eigen && neuer(fassung, eigen)) try {
+      const d = await fetch(`PS-Doc-Setup.exe?v=${sha256}`, {cache: "no-store", signal: AbortSignal.timeout(20000)});
+      if (d.ok) {
+        const b = await d.blob();
+        datei = await new Promise((ja, nein) => { const l = new FileReader(); l.onload = () => ja(l.result.split(",")[1]); l.onerror = nein; l.readAsDataURL(b); });
+      }
+    } catch (e) { /* zu langsam oder kein Netz */ }
+    PROGRAMM.postMessage({typ: "version", neu: fassung, sha256, datei});
+  } catch (e) { /* kein Netz */ }
+}
 
 async function start() {
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => null);
   // Der Verweis wird sofort entfernt. Der Inhalt bleibt bis zum Abruf im alten Fenster.
   const h = new URLSearchParams(location.hash.slice(1));
   const nr = h.get("weitergeben"), von = h.get("von");
-  if (nr || h.has("holen")) history.replaceState(null, "", location.pathname);
-  if (h.has("holen")) {
-    const alt = vorherigeAdresse();
-    if (alt) location.replace(alt + "/app/spritzung?wartend");
-    else fehler("Kein älterer Stand auf diesem Gerät", "Bitte das frühere Fenster öffnen, falls es noch da ist.");
-    return;
-  }
+  if (nr || h.has("holen") || h.has("geholt")) history.replaceState(null, "", location.pathname);
+  if (h.has("holen") || h.has("geholt")) return wartendeHolen(h);
+  const laden = new URLSearchParams(location.search).has("laden");
   nutzerMerken();
   const vomWerkzeug = ausweisMerken();
-  const s = schluessel();
+  let s = schluessel();
+  if (!s || !gelesen("gcc-ziel")) {
+    const alt = await zurueckholen();
+    s = s || alt;
+  }
   if (!s) {
     fehler("Link fehlt", "Bitte einmal den Link öffnen, den du von Kai bekommen hast (z. B. per WhatsApp). Danach geht es mit dem Symbol.");
+    linkFeld();
     return;
   }
+  const gesichert = NACHSEHEN ? null : sichern(s.wert);
+  if (WINDOWS && !nr && !vomWerkzeug && (laden || !SYMBOL_DA && (s.neu || !browserGewaehlt()))) {
+    windowsZeigen(s);
+    return;
+  }
+  await Promise.race([gesichert, new Promise((f) => setTimeout(f, 1000))]);
+  await oeffnen(s, {vomWerkzeug, nr, von});
+}
+
+async function oeffnen(s, {vomWerkzeug, nr, von} = {}) {
   let adresse = null;
+  const fassung = PROGRAMM && !NACHSEHEN ? fassungMelden() : null;
   try { adresse = await ziel(s.wert); } catch (e) { adresse = null; }
-  if (!adresse && paketeGeladen && !s.neu) {
-    fehler("Link veraltet",
+  await fassung;
+  if (!adresse && paketeGeladen && (PROGRAMM || !s.neu)) {
+    $("neuerlink").hidden = !PROGRAMM;
+    fehler("Link veraltet", PROGRAMM ? "PS-Doc hat sich einen alten Link gemerkt. Bitte den aktuellen Link eingeben, den du von Kai bekommen hast." :
       "Dieses Gerät hat sich einen alten Link gemerkt. Bitte einmal den aktuellen Link öffnen, den du von Kai " +
       "bekommen hast (am PC: Desktop „GCC Link für Kai“). Danach geht es wieder mit dem Symbol.");
+    linkFeld();
     return;
   }
   if (!adresse) {
@@ -249,15 +440,14 @@ async function start() {
       return;
     }
     // Nur ein Ziel aus einem früheren erfolgreichen Aufruf darf die neue Adresse erfahren.
-    if (von !== vorherigeAdresse()) {
+    if (!frueher().includes(von)) {
       fehler("Übergabe nicht möglich", "Bitte das Werkzeug über das Symbol öffnen.");
       return;
     }
     window.opener.postMessage({typ: "ziel", nr, ziel: aktuell}, von);
     adresse += `&uebernahme=${nr}&von=${encodeURIComponent(von)}`;
   }
-  const alsApp = matchMedia("(display-mode: standalone)").matches || new URLSearchParams(location.search).has("symbol");
-  if (s.neu && !alsApp && !vomWerkzeug) {
+  if (s.neu && HANDY && !SYMBOL_DA && !vomWerkzeug && !PROGRAMM) {
     // Erstes Öffnen über den Link: zuerst das Symbol einrichten lassen, dann weiter.
     $("status").textContent = "Gefunden.";
     $("weiter").href = adresse;
