@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14532d">
+<title>Windows sperrt PS-Doc</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ps-doc-k.svg">
+<style>
+  body { margin: 0; background: #14532d; color: #1d2b20; font: 18px/1.5 system-ui, sans-serif; }
+  main { max-width: 38rem; margin: 0 auto; padding: 24px 18px; }
+  h1 { color: #fff; font-size: 1.5rem; margin: 0 0 16px; }
+  h2 { font-size: 1.15rem; margin: 0 0 8px; }
+  section, details { background: #fff; border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+  .knopf { display: block; width: 100%; box-sizing: border-box; margin: 12px 0; padding: 16px; border: 0; border-radius: 12px;
+           background: #14532d; color: #fff; font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+  .knopf.zwei { background: #fff; color: #14532d; border: 2px solid #14532d; }
+  summary { font-weight: 600; cursor: pointer; padding: 6px 0; }
+  .achtung { background: #ffe0b2; border-left: 6px solid #e65100; padding: 10px 14px; border-radius: 6px; }
+  li { margin: 6px 0; }
+  :focus-visible { outline: 3px solid #e65100; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Windows sperrt die Datei</h1>
+  <section>
+    <h2>Keine Sorge, Windows kennt PS-Doc nur noch nicht.</h2>
+    <p>Es sperrt hier Programme, die erst wenige Leute benutzen. Lade die Datei nur über unseren Link herunter.</p>
+    <p>Meldet Windows dagegen einen <strong>Virus</strong> oder eine <strong>Bedrohung</strong>, öffne nichts und sag Kai Bescheid.</p>
+  </section>
+  <section>
+    <h2>Am einfachsten: PS-Doc im Browser</h2>
+    <p>Du musst am PC nichts ändern. Alle Funktionen sind gleich.</p>
+    <a class="knopf" href="./?browser">PS-Doc im Browser öffnen</a>
+    <button id="symbol" class="knopf zwei" type="button" hidden>Symbol auf den PC legen</button>
+    <div id="vonhand">
+      <p>So bekommst du ein Symbol, solange diese Seite offen ist:</p>
+      <ol>
+        <li>Rechts oben im Browser auf die <strong>drei Punkte</strong> klicken.</li>
+        <li>In Edge auf <strong>„Weitere Tools“</strong> und <strong>„Apps“</strong> klicken, in Chrome auf <strong>„Streamen, speichern und teilen“</strong>.</li>
+        <li>Auf <strong>„Diese Website als App installieren“</strong> oder <strong>„Seite als App installieren“</strong> klicken.</li>
+      </ol>
+    </div>
+  </section>
+  <details>
+    <summary>Ich möchte trotzdem das Programm</summary>
+    <p class="achtung">Das schaltet den Schutz für <strong>alle Programme</strong> aus, nicht nur für PS-Doc. Andere unbekannte Programme werden dann nicht mehr
+      so streng gesperrt. Der Virenschutz von Windows bleibt an. Auf manchen PCs lässt sich der Schutz danach nicht sofort wieder einschalten.</p>
+    <p>Gehört der PC einer Firma, frag vorher den Zuständigen.</p>
+    <ol>
+      <li>Unten auf das <strong>Windows-Zeichen</strong> klicken und <strong>Windows-Sicherheit</strong> eintippen. Dann auf „Windows-Sicherheit“ klicken.</li>
+      <li>Auf <strong>„App- &amp; Browsersteuerung“</strong> klicken.</li>
+      <li>Auf <strong>„Einstellungen für die intelligente App-Steuerung“</strong> klicken.</li>
+      <li><strong>„Aus“</strong> wählen.</li>
+      <li>Die Datei „PS-Doc-Setup“ noch einmal doppelt anklicken.</li>
+    </ol>
+  </details>
+  <a class="knopf zwei" href="./?laden">Zurück zum Herunterladen</a>
+</main>
+<script>
+"use strict";
+// Dieselbe App wie auf der Startseite: Das Symbol öffnet immer die feste Startseite, nie die wechselnde Adresse.
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => null);
+addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  const knopf = document.getElementById("symbol");
+  knopf.hidden = false;
+  document.getElementById("vonhand").hidden = true;
+  knopf.onclick = async () => { knopf.hidden = true; e.prompt(); await e.userChoice.catch(() => null); };
+});
+</script>
+</body>
+</html>
