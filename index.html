@@ -101,6 +101,11 @@
 const SPEICHER = "gcc-schluessel";
 const MUSTER = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/;
 const ZIELMUSTER = /^\/app(\/[a-z]+)?$/;
+// Klick in der Zentrale (Kai, 01.01.2027): „#ziel=/app/maschinen“ öffnet PS-Doc gleich an dieser Stelle.
+const STELLE = (() => {
+  const z = new URLSearchParams(location.hash.slice(1)).get("ziel") || "";
+  return /^\/app\/[a-z]+(\?[A-Za-z0-9_=&%.+-]+)?$/.test(z) && !z.startsWith("/app/anmelden") ? z : "";
+})();
 // Auftrag 138: das Windows-Programm nennt sich in der Browserkennung selbst. Nur dort gibt es window.chrome.webview.
 const PROGRAMM = /PS-Doc-Programm\//.test(navigator.userAgent) && window.chrome?.webview;
 const WINDOWS = !PROGRAMM && /Windows NT/.test(navigator.userAgent);
@@ -304,7 +309,7 @@ async function ziel(s) {
   // Merkzeichen für das Werkzeug: über das Symbol gekommen (#start), mit gemerkter Anmeldung (#geraet=…).
   const vorher = adresseMerken(neu.adresse).length;
   const a = ausweis();
-  return neu.adresse + (!PROGRAMM && ZIELMUSTER.test(neu.ziel || "") ? neu.ziel : "/app") +
+  return neu.adresse + (STELLE ? STELLE : !PROGRAMM && ZIELMUSTER.test(neu.ziel || "") ? neu.ziel : "/app") +
     (/^[A-Za-z0-9_.-]{20,}$/.test(a) ? `#geraet=${a}&n=${merkerAnlegen()}` : `#start&n=${merkerAnlegen()}${nutzer()}`) +
     (vorher ? "&vorgaenger=1" : "");
 }
@@ -406,7 +411,7 @@ async function start() {
     return;
   }
   const gesichert = NACHSEHEN ? null : sichern(s.wert);
-  if (WINDOWS && !nr && !vomWerkzeug && (laden || !SYMBOL_DA && (s.neu || !browserGewaehlt()))) {
+  if (WINDOWS && !nr && !vomWerkzeug && !STELLE && (laden || !SYMBOL_DA && (s.neu || !browserGewaehlt()))) {
     windowsZeigen(s);
     return;
   }
@@ -447,7 +452,7 @@ async function oeffnen(s, {vomWerkzeug, nr, von} = {}) {
     window.opener.postMessage({typ: "ziel", nr, ziel: aktuell}, von);
     adresse += `&uebernahme=${nr}&von=${encodeURIComponent(von)}`;
   }
-  if (s.neu && HANDY && !SYMBOL_DA && !vomWerkzeug && !PROGRAMM) {
+  if (s.neu && HANDY && !SYMBOL_DA && !vomWerkzeug && !PROGRAMM && !STELLE) {
     // Erstes Öffnen über den Link: zuerst das Symbol einrichten lassen, dann weiter.
     $("status").textContent = "Gefunden.";
     $("weiter").href = adresse;
